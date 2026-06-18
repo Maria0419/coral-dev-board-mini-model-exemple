@@ -1,0 +1,12 @@
+# Board-package Edge TPU inference preset.
+# Relative paths are resolved from this YAML file inside the deployed example package.
+# The inference script reads its runtime settings from this YAML; the only CLI argument is --config.
+run:
+  runtime: edgetpu
+  tflite: ../artifacts/model_edgetpu.tflite
+  image: ../test_images/img_0001_image.tif
+  output: ../artifacts/edgetpu_mask.png
+  threshold: 0.5
+  delegate_library: libedgetpu.so.1
+  image_height: 128
+  image_width: 128

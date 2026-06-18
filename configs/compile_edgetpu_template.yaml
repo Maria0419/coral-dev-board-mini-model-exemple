@@ -1,0 +1,12 @@
+# Generic Edge TPU compile template.
+# Copy this file and edit the paths for another model.
+
+compile:
+  tflite: ../artifacts/model.tflite
+  output_dir: ../artifacts
+  report: ../artifacts/compile_report.json
+  compiler: edgetpu_compiler
+
+  # Pass through any extra compiler flags here, for example ["-s"] for a summary.
+  compiler_args:
+    - -s

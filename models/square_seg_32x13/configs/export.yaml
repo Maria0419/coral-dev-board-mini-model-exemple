@@ -1,0 +1,40 @@
+# Quantized TFLite export preset for the example training pipeline.
+# `train_config` loads shared fields such as image size and the model block from
+# train.yaml. The `export:` section below only contains values specific to the export step.
+train_config: train.yaml
+
+export:
+  # PyTorch checkpoint produced by training.
+  checkpoint: ../artifacts/model.pt
+
+  # Quantized TFLite file consumed later by compile.yaml and board-side Edge TPU inference.
+  output: ../artifacts/model.tflite
+
+  # NumPy CPU weights consumed by board-side CPU inference on images where the
+  # bundled Mendel TFLite runtime is too old for modern host exports.
+  cpu_weights_output: ../artifacts/model_cpu_weights.npz
+
+  # Export summary written after PyTorch/Keras/TFLite validation.
+  report: ../artifacts/export_report.json
+
+  # Representative TIFF images used for full-integer quantization.
+  representative_dataset_dir: /home/maria/Project/ia/models/data/data/train
+  representative_glob: "*_image.tif"
+  representative_count: 128
+
+  # Optional specific image used for the real-sample parity check.
+  sample_image: ../test_images/img_0001_image.tif
+
+  # Maximum allowed absolute difference between PyTorch and the Keras mirror.
+  parity_tolerance: 0.01
+
+  # Maximum allowed absolute difference between PyTorch and CPU TFLite logits.
+  # High-quality quantized models can still exceed this on saturated logits, so
+  # export also checks the thresholded sample-mask Dice below.
+  tflite_tolerance: 0.15
+  mask_threshold: 0.5
+  sample_mask_dice_threshold: 0.98
+
+  # Edge TPU-friendly integer I/O types.
+  input_type: uint8
+  output_type: int8

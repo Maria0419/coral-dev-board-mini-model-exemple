@@ -1,0 +1,8 @@
+Edge TPU Compiler version 16.0.384591198
+Input: /home/maria/Project/ia/models/coral-dev-board-mini-model-exemple/models/square_seg_32x13/artifacts/model.tflite
+Output: /home/maria/Project/ia/models/coral-dev-board-mini-model-exemple/models/square_seg_32x13/artifacts/model_edgetpu.tflite
+
+Operator                       Count      Status
+
+CONV_2D                        13         Mapped to Edge TPU
+QUANTIZE                       1          Mapped to Edge TPU

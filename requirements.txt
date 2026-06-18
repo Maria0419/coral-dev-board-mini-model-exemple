@@ -1,0 +1,9 @@
+# Validated host environment for the Coral Dev Board Mini flow.
+# Matches the local .venv used for the exported and deployed artifacts.
+torch==2.12.0+cpu
+tensorflow-cpu==2.21.0
+numpy==2.4.6
+pillow==12.2.0
+PyYAML==6.0.3
+tqdm==4.68.2
+mendel-development-tool==1.5.2

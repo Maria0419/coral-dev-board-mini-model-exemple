@@ -1,0 +1,13 @@
+run:
+  runtime: cpu
+  cpu_backend: tflite
+  tflite: ../artifacts/model.tflite
+  samples_dir: ../eval_samples
+  image_glob: '*_image.tif'
+  limit: 8
+  output_dir: ../artifacts/eval_cpu
+  report: ../artifacts/eval_cpu_report.json
+  threshold: 0.5
+  image_height: 128
+  image_width: 128
+  save_limit: 2

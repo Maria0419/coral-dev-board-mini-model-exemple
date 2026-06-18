@@ -1,0 +1,13 @@
+run:
+  runtime: edgetpu
+  tflite: ../artifacts/model_edgetpu.tflite
+  samples_dir: ../eval_samples
+  image_glob: '*_image.tif'
+  limit: 8
+  output_dir: ../artifacts/eval_edgetpu
+  report: ../artifacts/eval_edgetpu_report.json
+  threshold: 0.5
+  delegate_library: libedgetpu.so.1
+  image_height: 128
+  image_width: 128
+  save_limit: 2

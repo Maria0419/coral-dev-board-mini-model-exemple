@@ -1,0 +1,12 @@
+# Board-package CPU inference preset.
+# Relative paths are resolved from this YAML file inside the deployed example package.
+# The inference script reads its runtime settings from this YAML; the only CLI argument is --config.
+run:
+  runtime: cpu
+  cpu_backend: tflite
+  tflite: ../artifacts/model.tflite
+  image: ../test_images/img_0001_image.tif
+  output: ../artifacts/cpu_mask.png
+  threshold: 0.5
+  image_height: 128
+  image_width: 128

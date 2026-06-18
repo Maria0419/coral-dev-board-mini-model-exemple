@@ -1,0 +1,21 @@
+# Final host-side Edge TPU compile preset for the exported square-segmentation TFLite model.
+# `train_config` loads shared fields from train.yaml when another helper wants them.
+train_config: train.yaml
+
+compile:
+  # TFLite file produced by:
+  #   python3 src/export_tflite.py --config configs/export.yaml
+  tflite: ../artifacts/model.tflite
+
+  # Edge TPU compiler output folder.
+  output_dir: ../artifacts
+
+  # Compiler summary JSON.
+  report: ../artifacts/compile_report.json
+
+  # Default to the locally extracted compiler installed under tools/.
+  compiler: ../../../tools/edgetpu-compiler/usr/bin/edgetpu_compiler
+
+  # `-s` keeps the normal compiler summary visible in stdout and in the JSON report.
+  compiler_args:
+    - -s

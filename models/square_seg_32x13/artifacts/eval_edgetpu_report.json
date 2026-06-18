@@ -1,0 +1,134 @@
+{
+  "runtime": "edgetpu",
+  "backend": "tflite_runtime",
+  "delegate_library": "libedgetpu.so.1",
+  "model": "/home/mendel/square_seg_32x13/configs/../artifacts/model_edgetpu.tflite",
+  "threshold": 0.5,
+  "sample_count": 8,
+  "mean_dice": 0.9944856023616777,
+  "mean_iou": 0.9891709695519851,
+  "timing_ms": {
+    "preprocess_mean": 18.825317000001007,
+    "inference_mean": 18.678596124992453,
+    "postprocess_mean": 3.1077402499875006,
+    "total_mean": 40.61165337498096,
+    "total_sum": 324.8932269998477
+  },
+  "saved_examples": 2,
+  "input_details": {
+    "shape": [
+      1,
+      128,
+      128,
+      1
+    ],
+    "dtype": "<class 'numpy.uint8'>"
+  },
+  "output_details": {
+    "shape": [
+      1,
+      128,
+      128,
+      1
+    ],
+    "dtype": "<class 'numpy.int8'>"
+  },
+  "results": [
+    {
+      "image": "img_0001_image.tif",
+      "label": "img_0001_label.tif",
+      "dice": 0.9927536231884058,
+      "iou": 0.9856230031948882,
+      "timing_ms": {
+        "preprocess": 79.64322999998785,
+        "inference": 25.049230999968586,
+        "postprocess": 2.8623850000144557,
+        "total": 107.5548459999709
+      }
+    },
+    {
+      "image": "img_0002_image.tif",
+      "label": "img_0002_label.tif",
+      "dice": 1.0,
+      "iou": 1.0,
+      "timing_ms": {
+        "preprocess": 10.5710770000087,
+        "inference": 17.723616000012044,
+        "postprocess": 2.744460999963394,
+        "total": 31.039153999984137
+      }
+    },
+    {
+      "image": "img_0003_image.tif",
+      "label": "img_0003_label.tif",
+      "dice": 1.0,
+      "iou": 1.0,
+      "timing_ms": {
+        "preprocess": 9.656923000022744,
+        "inference": 18.431383999995887,
+        "postprocess": 4.343846999972811,
+        "total": 32.43215399999144
+      }
+    },
+    {
+      "image": "img_0004_image.tif",
+      "label": "img_0004_label.tif",
+      "dice": 1.0,
+      "iou": 1.0,
+      "timing_ms": {
+        "preprocess": 10.319075999973393,
+        "inference": 17.41623099997014,
+        "postprocess": 2.7506150000249363,
+        "total": 30.48592199996847
+      }
+    },
+    {
+      "image": "img_0005_image.tif",
+      "label": "img_0005_label.tif",
+      "dice": 1.0,
+      "iou": 1.0,
+      "timing_ms": {
+        "preprocess": 9.720230999960222,
+        "inference": 17.05569299997478,
+        "postprocess": 3.209306999963246,
+        "total": 29.98523099989825
+      }
+    },
+    {
+      "image": "img_0006_image.tif",
+      "label": "img_0006_label.tif",
+      "dice": 0.9958677685950413,
+      "iou": 0.9918032786885246,
+      "timing_ms": {
+        "preprocess": 11.109615000009398,
+        "inference": 18.684076999988974,
+        "postprocess": 3.1643839999446755,
+        "total": 32.95807599994305
+      }
+    },
+    {
+      "image": "img_0007_image.tif",
+      "label": "img_0007_label.tif",
+      "dice": 0.9745098039215686,
+      "iou": 0.9503184713375796,
+      "timing_ms": {
+        "preprocess": 10.0461540000083,
+        "inference": 17.6021530000412,
+        "postprocess": 2.6462309999715217,
+        "total": 30.29453800002102
+      }
+    },
+    {
+      "image": "img_0008_image.tif",
+      "label": "img_0008_label.tif",
+      "dice": 0.9927536231884058,
+      "iou": 0.9856230031948882,
+      "timing_ms": {
+        "preprocess": 9.536230000037449,
+        "inference": 17.46638399998801,
+        "postprocess": 3.1406920000449645,
+        "total": 30.143306000070424
+      }
+    }
+  ]
+}

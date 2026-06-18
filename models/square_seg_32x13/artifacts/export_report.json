@@ -1,0 +1,57 @@
+{
+  "checkpoint": "/home/maria/Project/ia/models/coral-dev-board-mini-model-exemple/models/square_seg_32x13/artifacts/model.pt",
+  "model": "/home/maria/Project/ia/models/coral-dev-board-mini-model-exemple/models/square_seg_32x13/artifacts/model.tflite",
+  "cpu_model": "/home/maria/Project/ia/models/coral-dev-board-mini-model-exemple/models/square_seg_32x13/artifacts/model_cpu.tflite",
+  "cpu_weights": "/home/maria/Project/ia/models/coral-dev-board-mini-model-exemple/models/square_seg_32x13/artifacts/model_cpu_weights.npz",
+  "exported_conv_layers": 13,
+  "sample_image": "/home/maria/Project/ia/models/data/data/train/img_0001_image.tif",
+  "representative_dataset_dir": "/home/maria/Project/ia/models/data/data/train",
+  "representative_count": 128,
+  "model_config": {
+    "name": "square_seg",
+    "params": {
+      "channels": 32,
+      "layers": 13,
+      "kernel_size": 3
+    }
+  },
+  "parity_tolerance": 0.01,
+  "tflite_tolerance": 0.15,
+  "mask_threshold": 0.5,
+  "sample_mask_dice_threshold": 0.98,
+  "sample_mask_dice": 0.9927536231884058,
+  "torch_vs_keras_max_abs_diff": {
+    "dummy": 0.0010986328125,
+    "sample": 0.0048828125
+  },
+  "torch_vs_tflite_max_abs_diff": {
+    "dummy": 90.0059814453125,
+    "sample": 174.02978515625
+  },
+  "input_details": {
+    "shape": [
+      1,
+      128,
+      128,
+      1
+    ],
+    "dtype": "<class 'numpy.uint8'>",
+    "quantization": [
+      0.0037677816580981016,
+      0
+    ]
+  },
+  "output_details": {
+    "shape": [
+      1,
+      128,
+      128,
+      1
+    ],
+    "dtype": "<class 'numpy.int8'>",
+    "quantization": [
+      45.244911193847656,
+      115
+    ]
+  }
+}

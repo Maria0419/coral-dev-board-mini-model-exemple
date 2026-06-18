@@ -1,0 +1,481 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{amsmath}
+
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\emergencystretch=2em
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\title{Square Segmentation on Coral Dev Board Mini\\Setup Tutorial, Model Report, and Run Guide}
+\author{Project documentation}
+\date{June 11, 2026}
+
+\begin{document}
+\maketitle
+
+\tableofcontents
+\newpage
+
+\begin{abstract}
+This document shows the Coral Dev Board Mini setup tutorial and the
+square-segmentation model report for the repository
+\path{coral-dev-board-mini-model-exemple}. It covers first access with
+\texttt{mdt}, Wi-Fi setup, board runtime checks, PyTorch training on the host,
+PyTorch-to-Keras weight transfer, quantized TFLite export, Edge TPU
+compilation, deployment to the board, and CPU versus Edge TPU
+inference. It also records the measured board-side results collected over USB
+on an eight-image evaluation subset, including pulled mask examples and
+timing figures for the native CPU TFLite path and the Edge TPU path.
+
+The board setup flow follows the official Coral Dev Board Mini
+getting-started guide:
+\href{https://coral.ai/docs/dev-board-mini/get-started/}
+{coral.ai/docs/dev-board-mini/get-started/}.
+The host-side compiler step uses the official Edge TPU compiler flow:
+\href{https://coral.ai/docs/edgetpu/compiler/}{coral.ai/docs/edgetpu/compiler/}.
+\end{abstract}
+
+\section{Repository Layout}
+
+\begin{table}[H]
+\centering
+\caption{Main folders and their roles.}
+\begin{tabular}{ll}
+\toprule
+Path & Role \\
+\midrule
+\path{configs/} & Edge TPU compile template \\
+\path{scripts/} & one-command export and compile wrapper \\
+\path{tools/} & YAML-driven host-side compiler helper \\
+\path{docs/} & this report and the generated PDF \\
+\path{models/} & example model, configs, source, artifacts, test image \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Board Access and First Setup}
+
+The primary first-time access path is the official USB device tooling:
+
+\begin{lstlisting}[language=bash]
+mdt devices
+mdt shell
+\end{lstlisting}
+
+On a fresh board image, \texttt{mdt shell} opens a shell on the board without
+requiring the Wi-Fi IP address first. From that shell, configure Wi-Fi with
+the required network:
+
+\begin{lstlisting}[language=bash]
+nmcli dev wifi connect "<ssid>" password "<wifi-password>"
+\end{lstlisting}
+
+After the board joins Wi-Fi, confirm its IP address:
+
+\begin{lstlisting}[language=bash]
+hostname -I
+\end{lstlisting}
+
+From that point onward, normal login and file copy can use SSH and SCP:
+
+\begin{lstlisting}[language=bash]
+ssh mendel@<board-ip>
+scp local_file mendel@<board-ip>:/home/mendel/
+\end{lstlisting}
+
+\section{Board Runtime Checks}
+
+Confirm the TensorFlow Lite Python runtime:
+
+\begin{lstlisting}[language=bash]
+python3 -c "import tflite_runtime.interpreter as tfl; print(tfl)"
+\end{lstlisting}
+
+If TensorFlow Lite is packaged through TensorFlow instead, verify:
+
+\begin{lstlisting}[language=bash]
+python3 -c "import tensorflow as tf; print(tf.__version__)"
+\end{lstlisting}
+
+Confirm that the Edge TPU delegate library is available:
+
+\begin{lstlisting}[language=bash]
+find /usr -name 'libedgetpu.so*' 2>/dev/null
+\end{lstlisting}
+
+Expected output should include a library such as:
+
+\begin{lstlisting}
+/usr/lib/libedgetpu.so.1
+\end{lstlisting}
+
+\section{Host Runtime Checks}
+
+Prepare the validated host environment in the repository virtual environment:
+
+\begin{lstlisting}[language=bash]
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+\end{lstlisting}
+
+This repository was validated with the package versions pinned in
+\path{requirements.txt}, in particular \texttt{torch 2.12.0+cpu},
+\texttt{tensorflow-cpu 2.21.0}, and \texttt{mendel-development-tool 1.5.2}.
+Those requirements are necessary for the host flow, but successful
+deployment also depends on the board runtime: the board should expose a
+working \texttt{\detokenize{tflite_runtime}} and the Edge TPU delegate
+library \texttt{libedgetpu.so.1}. If the host compiler or board runtime
+changes, regenerate the exported \texttt{.tflite} files and recompile the
+Edge TPU model.
+
+The bundled Edge TPU compiler shipped in the repository verify the exact binary:
+
+\begin{lstlisting}[language=bash]
+./tools/edgetpu-compiler/usr/bin/edgetpu_compiler --version
+\end{lstlisting}
+
+The model-level \path{configs/compile.yaml} already points to that local
+compiler path under \path{tools/edgetpu-compiler/}.
+
+\section{Dataset and Model}
+
+The dataset layout matches consists of grayscale TIFF image and mask
+pairs named \texttt{\detokenize{*_image.tif}} and
+\texttt{\detokenize{*_label.tif}}. Training is done in PyTorch. Export
+rebuilds the same CNN in Keras, copies every convolution weight and bias
+from the PyTorch checkpoint, validates parity, then converts that Keras
+graph to quantized TFLite.
+
+\begin{table}[H]
+\centering
+\caption{Dataset and tensor format.}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+Item & Value \\
+\midrule
+Training set & TIFF image/mask pairs under \path{../data/data/train} \\
+Test set & TIFF image/mask pairs under \path{../data/data/test} \\
+Input image & $128\times128$, grayscale TIFF \\
+Mask & binary TIFF \\
+PyTorch tensor & $1\times1\times128\times128$, NCHW, float32 in $[0,1]$ \\
+Keras/TFLite tensor & $1\times128\times128\times1$, NHWC \\
+Output tensor & logits, sigmoid applied outside the model \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Final deployed model configuration.}
+\begin{tabular}{ll}
+\toprule
+Parameter & Value \\
+\midrule
+Architecture & fully convolutional CNN \\
+Hidden channels & 32 \\
+Convolutional layers & 13 total layers \\
+Kernel size & $3\times3$ for hidden layers \\
+Final layer & $1\times1$ convolution to one logit channel \\
+Activations & ReLU only \\
+Training loss & Dice + BCEWithLogits \\
+Deployment graph rule & no resize or transpose-conv inside the model \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Configuration Files}
+
+\begin{table}[H]
+\centering
+\caption{YAML files and their purpose.}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l X}
+\toprule
+File & Role \\
+\midrule
+\path{configs/train.yaml} & training dataset paths, tensor shape, model block, optimizer, and loss settings \\
+\path{configs/export.yaml} & checkpoint path, representative dataset, parity tolerances, and TFLite output \\
+\path{configs/compile.yaml} & Edge TPU compiler input, output folder, and compiler flags \\
+\path{configs/run_cpu_board.yaml} & CPU board preset using native TFLite runtime on the fixed-shape export \\
+\path{configs/run_edgetpu.yaml} & Edge TPU inference preset for the board \\
+\path{configs/eval_cpu_board.yaml} & batch CPU board evaluation over a labeled sample subset \\
+\path{configs/eval_edgetpu.yaml} & batch Edge TPU board evaluation over the same labeled sample subset \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Host-Side Flow}
+
+\subsection{Train}
+
+From the model folder:
+
+\begin{lstlisting}[language=bash]
+cd models/square_seg_32x13
+python3 src/train.py --config configs/train.yaml
+\end{lstlisting}
+
+This writes:
+
+\begin{lstlisting}
+artifacts/model.pt
+artifacts/metrics.json
+\end{lstlisting}
+
+\subsection{Export Quantized TFLite}
+
+From the same model folder:
+
+\begin{lstlisting}[language=bash]
+python3 src/export_tflite.py --config configs/export.yaml
+\end{lstlisting}
+
+This step performs:
+
+\begin{enumerate}
+\item load \path{artifacts/model.pt}
+\item rebuild the same CNN in Keras from the \texttt{model:} block
+\item copy convolution weights and biases from PyTorch to Keras
+\item validate PyTorch versus Keras on a dummy tensor and one real TIFF sample
+\item convert to quantized TFLite with a representative dataset
+\item validate CPU TFLite logits against PyTorch
+\item write \path{artifacts/model.tflite}, \path{artifacts/model_cpu.tflite}, and \path{artifacts/export_report.json}
+\end{enumerate}
+
+\subsection{Compile for Edge TPU}
+
+From the repository root:
+
+\begin{lstlisting}[language=bash]
+python3 tools/compile_edgetpu.py --config models/square_seg_32x13/configs/compile.yaml
+\end{lstlisting}
+
+Or use the one-command wrapper that exports first and compiles second:
+
+\begin{lstlisting}[language=bash]
+./scripts/coral_export_compile.sh models/square_seg_32x13/configs/compile.yaml
+\end{lstlisting}
+
+This writes:
+
+\begin{lstlisting}
+artifacts/model_edgetpu.tflite
+artifacts/compile_report.json
+\end{lstlisting}
+
+\subsection{Package the Example}
+
+From the repository root:
+
+\begin{lstlisting}[language=bash]
+tar czf square_seg_32x13_coral_bundle.tar.gz -C models square_seg_32x13
+\end{lstlisting}
+
+This archive is the deployable board package. After extraction on the board,
+it should create \path{/home/mendel/square_seg_32x13/} with the model
+source, YAML configs, \path{artifacts/model.tflite},
+\path{artifacts/model_edgetpu.tflite}, \path{eval_samples/}, and
+\path{test_images/}.
+
+\section{Board-Side Flow}
+
+\subsection{Deploy}
+
+Copy the example folder or the packaged tarball to the board:
+
+\begin{lstlisting}[language=bash]
+scp -r models/square_seg_32x13 mendel@<board-ip>:/home/mendel/
+\end{lstlisting}
+
+Or:
+
+\begin{lstlisting}[language=bash]
+scp square_seg_32x13_coral_bundle.tar.gz mendel@<board-ip>:/home/mendel/
+ssh mendel@<board-ip> 'cd /home/mendel && tar xzf square_seg_32x13_coral_bundle.tar.gz'
+ssh mendel@<board-ip> 'cd /home/mendel/square_seg_32x13 && ls'
+\end{lstlisting}
+
+The tarball path is the complete deploy flow for the packaged example.
+Copy it to the board, extract it under \path{/home/mendel/}, and then run from
+\path{/home/mendel/square_seg_32x13/}:
+
+\begin{lstlisting}[language=bash]
+cd /home/mendel && tar xzf square_seg_32x13_coral_bundle.tar.gz
+\end{lstlisting}
+
+\subsection{Run CPU Inference}
+
+On the board:
+
+\begin{lstlisting}[language=bash]
+cd /home/mendel/square_seg_32x13
+python3 src/run_tflite.py --config configs/run_cpu_board.yaml
+\end{lstlisting}
+
+For the native CPU path to work on this board image, keep this checklist:
+
+\begin{enumerate}
+\item the board must provide a working \texttt{\detokenize{tflite_runtime}}
+\item deploy \path{artifacts/model.tflite} together with the model folder
+\item keep \texttt{\detokenize{configs/run_cpu_board.yaml}} pointed at that CPU model file
+\item rerun the host export step and redeploy the CPU model whenever the checkpoint or export code changes
+\end{enumerate}
+
+\subsection{Run Edge TPU Inference}
+
+On the board:
+
+\begin{lstlisting}[language=bash]
+cd /home/mendel/square_seg_32x13
+python3 src/run_tflite.py --config configs/run_edgetpu.yaml
+\end{lstlisting}
+
+Both presets should produce a $128\times128$ mask image and print a JSON
+report containing the selected runtime and timing fields.
+
+\subsection{Expected Success Signals}
+
+When the native CPU TFLite path is working, the JSON report should show values like:
+
+\begin{lstlisting}
+"runtime": "cpu"
+"backend": "tflite_runtime"
+"delegate_library": null
+"mask_shape": [128, 128]
+\end{lstlisting}
+
+When the Edge TPU path is working, the JSON report should show values like:
+
+\begin{lstlisting}
+"runtime": "edgetpu"
+"backend": "tflite_runtime"
+"delegate_library": "libedgetpu.so.1"
+"mask_shape": [128, 128]
+\end{lstlisting}
+
+In both cases, the run should also write the output mask under
+\path{artifacts/} at the path selected by the YAML preset.
+
+\subsection{Run Batch Evaluation on the Board}
+
+The repository also includes a small labeled board-side evaluation preset
+for direct CPU versus Edge TPU comparison on the deployed package:
+
+\begin{lstlisting}[language=bash]
+cd /home/mendel/square_seg_32x13
+python3 src/evaluate_board.py --config configs/eval_cpu_board.yaml
+python3 src/evaluate_board.py --config configs/eval_edgetpu.yaml
+\end{lstlisting}
+
+Those commands write per-sample masks for a few saved examples plus
+aggregate reports in \path{artifacts/eval_cpu_report.json} and
+\path{artifacts/eval_edgetpu_report.json}.
+
+\subsection{Copy Result Masks Back to the Host}
+
+Use explicit \texttt{scp} commands:
+
+\begin{lstlisting}[language=bash]
+scp mendel@<board-ip>:/home/mendel/square_seg_32x13/artifacts/cpu_mask.png \
+  ./cpu_mask.png
+\end{lstlisting}
+
+\begin{lstlisting}[language=bash]
+scp mendel@<board-ip>:/home/mendel/square_seg_32x13/artifacts/edgetpu_mask.png \
+  ./edgetpu_mask.png
+\end{lstlisting}
+
+
+\def\CPUMeanDice{0.9953}
+\def\CPUMeanIoU{0.9908}
+\def\CPUMeanInference{989.0}
+\def\CPUMeanTotal{1015.6}
+\def\TPUMeanDice{0.9945}
+\def\TPUMeanIoU{0.9892}
+\def\TPUMeanInference{18.7}
+\def\TPUMeanTotal{40.6}
+
+\section{Measured Board Results}
+
+The final deployed package was evaluated over USB on eight labeled TIFF test
+images copied into the board package under \path{eval_samples/}. The CPU
+path used native \texttt{\detokenize{tflite_runtime}} on the fixed-shape
+quantized export \path{artifacts/model.tflite}. The Edge TPU path used the
+compiled \path{artifacts/model_edgetpu.tflite} with \texttt{libedgetpu.so.1}.
+
+\begin{table}[H]
+\centering
+\caption{Measured board-side results on 8 evaluation images.}
+\begin{tabular}{lrrrr}
+\toprule
+Runtime & Mean Dice & Mean IoU & Mean inference (ms) & Mean total (ms) \\
+\midrule
+CPU TFLite runtime & \CPUMeanDice & \CPUMeanIoU & \CPUMeanInference & \CPUMeanTotal \\
+Edge TPU & \TPUMeanDice & \TPUMeanIoU & \TPUMeanInference & \TPUMeanTotal \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The original host export path based on
+\texttt{\detokenize{from_keras_model}} crashed the Mendel 5
+\texttt{\detokenize{tflite_runtime 2.5.0}} parser on the board. The stable
+fix was to export both CPU and Edge TPU models from a fixed-shape
+\texttt{\detokenize{concrete_function}}, which removed the incompatible
+wrapper structure while preserving the same 32x13 network weights and
+quantization flow. After that change, native CPU TFLite inference worked
+reliably on the board again.
+
+The Edge TPU path still delivers the latency advantage. Model inference
+dropped from about 989.0 milliseconds on native CPU TFLite to about 18.7
+milliseconds on Edge TPU, which is roughly a $53\times$ inference-speedup.
+Quality remained very close between the two runtimes, with mean Dice/IoU of
+0.9953/0.9908 on CPU TFLite and 0.9945/0.9892 on Edge TPU.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/board_eval_examples.png}
+\caption{Pulled board outputs for two deployed evaluation samples. Each row
+shows the input image, the ground-truth label, the native CPU TFLite
+result, and the Edge TPU result.}
+\end{figure}
+
+The weakest sample on both runtimes was
+\path{img_0007_image.tif}. Even there, Dice stayed at about $0.9752$
+for native CPU TFLite and $0.9745$ for the Edge TPU output, which is
+consistent with the visible masks pulled back from the board.
+
+\section{Expected Artifacts}
+
+After the full host-side flow, the example should contain:
+
+\begin{lstlisting}
+models/square_seg_32x13/artifacts/model.pt
+models/square_seg_32x13/artifacts/model.tflite
+models/square_seg_32x13/artifacts/model_edgetpu.tflite
+models/square_seg_32x13/artifacts/export_report.json
+models/square_seg_32x13/artifacts/compile_report.json
+square_seg_32x13_coral_bundle.tar.gz
+\end{lstlisting}
+
+\end{document}
